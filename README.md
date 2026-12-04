@@ -42,10 +42,12 @@ npx expo start            # móvil (Expo Go) o tecla "w" para web
 4. **Rendimiento** (`.github/workflows/perf.yml`): ejecución manual de Lighthouse y de una prueba de
    carga con k6 (`perf/k6-load.js`).
 
-### Secrets necesarios en GitHub
+### Configuración pública del despliegue
 
 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_KEY` (clave *publishable*) y
-`EXPO_PUBLIC_FORMSPREE_URL`.
+`EXPO_PUBLIC_FORMSPREE_URL` están en `deploy.yml`: son valores que la app web expone al
+navegador de todos modos. Los datos los protege la seguridad por filas (RLS) de Supabase.
+Si se crea un secret con el mismo nombre, el workflow lo usa en su lugar.
 
 ## Versiones
 
