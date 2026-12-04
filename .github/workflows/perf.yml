@@ -1,0 +1,60 @@
+name: Pruebas de rendimiento
+
+# Ejecución manual: Actions → "Pruebas de rendimiento" → Run workflow.
+# Escribe "antes" o "despues" como etiqueta para comparar resultados.
+on:
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: 'Etiqueta de la medición (antes / despues)'
+        required: true
+        default: antes
+
+permissions:
+  contents: read
+
+env:
+  SITE_URL: https://vixmandou.github.io/barberapp/
+
+jobs:
+  lighthouse:
+    name: Lighthouse (carga de página)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ejecutar Lighthouse 3 veces (móvil)
+        uses: treosh/lighthouse-ci-action@v12
+        with:
+          # Solo la raíz: GitHub Pages responde las rutas internas con 404.html (código 404).
+          # Sin sesión, la raíz redirige a la pantalla de inicio de sesión.
+          urls: |
+            ${{ env.SITE_URL }}
+          runs: 3
+          uploadArtifacts: true
+          temporaryPublicStorage: true
+          artifactName: lighthouse-${{ inputs.etiqueta }}
+
+  k6:
+    name: k6 (varias solicitudes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Ejecutar prueba de carga
+        env:
+          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY }}
+          LABEL: ${{ inputs.etiqueta }}
+        run: |
+          mkdir -p perf/results
+          k6 run -e SITE_URL="$SITE_URL" -e SUPABASE_URL="$SUPABASE_URL" \
+                 -e SUPABASE_KEY="$SUPABASE_KEY" -e LABEL="$LABEL" perf/k6-load.js | tee perf/results/k6-$LABEL.txt
+
+      - name: Guardar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-${{ inputs.etiqueta }}
+          path: perf/results/
