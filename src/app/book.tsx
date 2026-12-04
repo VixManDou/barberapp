@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase';
 import type { Barber, Service } from '../lib/types';
 import { colors, fmtDay, fmtHour, s } from '../lib/ui';
 import { mark, now, track } from '../lib/monitor';
+import { getCatalog } from '../lib/catalog';
 
 const HOURS = [10, 11, 12, 13, 14, 15, 16, 17, 18]; // horario de atención
 
@@ -36,17 +37,19 @@ export default function Book() {
     const d = new Date(days[dayIdx]); d.setHours(h, 0, 0, 0); return d;
   }), [days, dayIdx]);
 
-  // 1) Catálogo desde Supabase
+  // 1) Catálogo (desde la caché si se cargó hace menos de 5 min)
   useEffect(() => {
     (async () => {
-      const [sv, br] = await Promise.all([
-        track('book:services', supabase.from('services').select('*').order('id')),
-        track('book:barbers', supabase.from('barbers').select('*').eq('is_active', true).order('id')),
-      ]);
-      if (sv.error || br.error) setError('No se pudo cargar el catálogo. Revisa tu conexión.');
-      else { setServices(sv.data as Service[]); setBarbers(br.data as Barber[]); }
+      let ok = true;
+      try {
+        const catalog = await getCatalog();
+        setServices(catalog.services); setBarbers(catalog.barbers);
+      } catch {
+        ok = false;
+        setError('No se pudo cargar el catálogo. Revisa tu conexión.');
+      }
       setLoading(false);
-      mark('screen:book:ready', now() - t0.current, !(sv.error || br.error));
+      mark('screen:book:ready', now() - t0.current, ok);
     })();
   }, []);
 

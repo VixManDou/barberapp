@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Text, TouchableOpacity, View, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
-import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import Screen from '../lib/Screen';
 import { s, colors } from '../lib/ui';
 import type { Service } from '../lib/types';
-import { APP_VERSION, mark, now, track } from '../lib/monitor';
+import { APP_VERSION, mark, now } from '../lib/monitor';
+import { getCatalog } from '../lib/catalog';
 
 export default function Home() {
   const { profile, signOut } = useAuth();
@@ -17,13 +17,18 @@ export default function Home() {
   const isStaff = profile?.role === 'barber' || profile?.role === 'admin';
   const t0 = useRef(now());
 
-  const load = async () => {
+  const load = async (force = false) => {
     setLoading(true); setError(null);
-    const { data, error } = await track('home:services', supabase.from('services').select('*').order('id'));
-    if (error) setError('No se pudieron cargar los servicios. Revisa tu conexión.');
-    else setServices(data as Service[]);
+    let ok = true;
+    try {
+      const catalog = await getCatalog({ force });
+      setServices(catalog.services);
+    } catch {
+      ok = false;
+      setError('No se pudieron cargar los servicios. Revisa tu conexión.');
+    }
     setLoading(false);
-    mark('screen:home:ready', now() - t0.current, !error);
+    mark('screen:home:ready', now() - t0.current, ok);
   };
   useEffect(() => { load(); }, []);
 
@@ -43,7 +48,7 @@ export default function Home() {
       {loading && <ActivityIndicator color={colors.primary} />}
       {error && (<>
         <Text style={s.error}>{error}</Text>
-        <TouchableOpacity onPress={load}><Text style={{ color: colors.primary }}>Reintentar</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => load(true)}><Text style={{ color: colors.primary }}>Reintentar</Text></TouchableOpacity>
       </>)}
       {services.map((sv) => (
         <View key={sv.id} style={s.card}>
