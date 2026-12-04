@@ -21,7 +21,10 @@ jobs:
     name: Lighthouse (carga de página)
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - name: Ejecutar Lighthouse 3 veces (móvil)
+        id: lh
         uses: treosh/lighthouse-ci-action@v12
         with:
           # Solo la raíz: GitHub Pages responde las rutas internas con 404.html (código 404).
@@ -32,6 +35,34 @@ jobs:
           uploadArtifacts: true
           temporaryPublicStorage: true
           artifactName: lighthouse-${{ inputs.etiqueta }}
+
+      - name: Resumen de Lighthouse (mediana de 3 corridas)
+        if: always()
+        env:
+          RESULTS: ${{ steps.lh.outputs.resultsPath }}
+        run: |
+          node - <<'JS'
+          const fs = require('fs'), path = require('path');
+          const dir = process.env.RESULTS || '.lighthouseci';
+          const runs = fs.readdirSync(dir).filter(f => /^lhr-.*\.json$/.test(f))
+            .map(f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
+          const med = xs => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+          const a = (r, k) => r.audits[k].numericValue;
+          const m = {
+            'Puntuación de rendimiento': med(runs.map(r => r.categories.performance.score * 100)).toFixed(0),
+            'First Contentful Paint (s)': (med(runs.map(r => a(r, 'first-contentful-paint'))) / 1000).toFixed(2),
+            'Largest Contentful Paint (s)': (med(runs.map(r => a(r, 'largest-contentful-paint'))) / 1000).toFixed(2),
+            'Total Blocking Time (ms)': med(runs.map(r => a(r, 'total-blocking-time'))).toFixed(0),
+            'Cumulative Layout Shift': med(runs.map(r => a(r, 'cumulative-layout-shift'))).toFixed(3),
+            'Speed Index (s)': (med(runs.map(r => a(r, 'speed-index'))) / 1000).toFixed(2),
+            'Time to Interactive (s)': (med(runs.map(r => a(r, 'interactive'))) / 1000).toFixed(2),
+            'Peso total de la página (KB)': (med(runs.map(r => a(r, 'total-byte-weight'))) / 1024).toFixed(0),
+            'JavaScript sin usar (KB)': (med(runs.map(r => r.audits['unused-javascript']?.details?.overallSavingsBytes ?? 0)) / 1024).toFixed(0),
+          };
+          let md = `### Lighthouse (${runs.length} corridas, mediana)\n\n| Métrica | Valor |\n| --- | --- |\n`;
+          for (const [k, v] of Object.entries(m)) { md += `| ${k} | ${v} |\n`; console.log(`LH ${k}: ${v}`); }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+          JS
 
   k6:
     name: k6 (varias solicitudes)
