@@ -6,6 +6,7 @@ import { useAuth } from '../lib/AuthContext';
 import Screen from '../lib/Screen';
 import { s, colors, fmtDay, fmtHour } from '../lib/ui';
 import type { Appointment } from '../lib/types';
+import { track } from '../lib/monitor';
 
 const LABEL = { pending: 'Pendiente', confirmed: 'Confirmada', cancelled: 'Cancelada' } as const;
 const COLOR = { pending: '#e0a800', confirmed: colors.ok, cancelled: colors.danger } as const;
@@ -19,9 +20,9 @@ export default function Appointments() {
 
   // RLS decide qué filas llegan: el cliente solo las suyas, el staff todas.
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('appointments')
+    const { data, error } = await track('appointments:list', supabase.from('appointments')
       .select('id,user_id,barber_id,service_id,appointment_date,status,barbers(name),services(name,price),profiles(full_name,phone)')
-      .order('appointment_date', { ascending: true });
+      .order('appointment_date', { ascending: true }));
     if (error) setError('No se pudieron cargar las citas. Revisa tu conexión.');
     else { setError(null); setItems(data as unknown as Appointment[]); }
     setLoading(false);
@@ -36,7 +37,7 @@ export default function Appointments() {
   }, [load]);
 
   const setStatus = async (id: number, status: 'confirmed' | 'cancelled') => {
-    const { error } = await supabase.from('appointments').update({ status }).eq('id', id);
+    const { error } = await track('appointments:update', supabase.from('appointments').update({ status }).eq('id', id));
     if (error) notify('Error', 'No se pudo actualizar la cita: ' + error.message);
     else load();
   };

@@ -3,7 +3,12 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 [Versionado Semántico](https://semver.org/lang/es/).
 
-## [1.0.1] - Corrección posterior al despliegue
+## [1.0.1] - Corrección posterior al despliegue y monitoreo
+### Agregado
+- `src/lib/monitor.ts`: mide el tiempo de cada consulta y pantalla, registra errores
+  (también los no controlados del navegador) y los muestra en la consola con el prefijo
+  `[BarberApp]`. En la consola: `barberMetrics.summary()`.
+- La versión de la app se muestra en el inicio de sesión y en la pantalla principal.
 ### Corregido
 - En la versión web los mensajes de error del inicio de sesión no aparecían y el botón
   "Cancelar" de una cita no hacía nada, porque `Alert.alert` no funciona en el navegador.

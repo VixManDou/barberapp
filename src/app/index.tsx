@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, TouchableOpacity, View, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { supabase } from '../lib/supabase';
@@ -6,6 +6,7 @@ import { useAuth } from '../lib/AuthContext';
 import Screen from '../lib/Screen';
 import { s, colors } from '../lib/ui';
 import type { Service } from '../lib/types';
+import { APP_VERSION, mark, now, track } from '../lib/monitor';
 
 export default function Home() {
   const { profile, signOut } = useAuth();
@@ -14,13 +15,15 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const isStaff = profile?.role === 'barber' || profile?.role === 'admin';
+  const t0 = useRef(now());
 
   const load = async () => {
     setLoading(true); setError(null);
-    const { data, error } = await supabase.from('services').select('*').order('id');
+    const { data, error } = await track('home:services', supabase.from('services').select('*').order('id'));
     if (error) setError('No se pudieron cargar los servicios. Revisa tu conexión.');
     else setServices(data as Service[]);
     setLoading(false);
+    mark('screen:home:ready', now() - t0.current, !error);
   };
   useEffect(() => { load(); }, []);
 
@@ -52,6 +55,7 @@ export default function Home() {
       <TouchableOpacity style={[s.btnOutline, { borderColor: colors.danger, marginTop: 16 }]} onPress={signOut}>
         <Text style={[s.btnOutlineText, { color: colors.danger }]}>Cerrar sesión</Text>
       </TouchableOpacity>
+      <Text style={[s.muted, { textAlign: 'center' }]}>BarberApp v{APP_VERSION}</Text>
     </Screen>
   );
 }

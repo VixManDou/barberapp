@@ -3,6 +3,9 @@ import { ActivityIndicator, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { AuthProvider, useAuth } from '../lib/AuthContext';
 import { colors } from '../lib/ui';
+import { initMonitoring } from '../lib/monitor';
+
+initMonitoring();
 
 function Guard() {
   const { session, loading } = useAuth();

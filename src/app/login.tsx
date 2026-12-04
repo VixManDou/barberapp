@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Text, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { notify } from '../lib/dialog';
+import { APP_VERSION, track } from '../lib/monitor';
 import { supabase } from '../lib/supabase';
 import Screen from '../lib/Screen';
 import { s, colors } from '../lib/ui';
@@ -22,14 +23,14 @@ export default function Login() {
     setLoading(true);
     try {
       if (mode === 'login') {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const { error } = await track('auth:login', supabase.auth.signInWithPassword({ email: email.trim(), password }));
         if (error) notify('Error de autenticación',
           error.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos.' : error.message);
       } else {
-        const { data, error } = await supabase.auth.signUp({
+        const { data, error } = await track('auth:register', supabase.auth.signUp({
           email: email.trim(), password,
           options: { data: { full_name: name.trim(), phone: phone.trim() } },
-        });
+        }));
         if (error) notify('No se pudo registrar', error.message);
         else if (!data.session) notify('Revisa tu correo', 'Confirma tu cuenta con el enlace que te enviamos.');
       }
@@ -67,6 +68,7 @@ export default function Login() {
           {mode === 'login' ? '¿No tienes cuenta? Regístrate' : '¿Ya tienes cuenta? Inicia sesión'}
         </Text>
       </TouchableOpacity>
+      <Text style={[s.muted, { textAlign: 'center', marginTop: 24 }]}>v{APP_VERSION}</Text>
     </Screen>
   );
 }
