@@ -3,6 +3,12 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.0.1] - Corrección posterior al despliegue
+### Corregido
+- En la versión web los mensajes de error del inicio de sesión no aparecían y el botón
+  "Cancelar" de una cita no hacía nada, porque `Alert.alert` no funciona en el navegador.
+  Se agregó `src/lib/dialog.ts`, que usa `window.alert`/`window.confirm` en web.
+
 ## [1.0.0] - Primera liberación
 ### Incluye
 - Registro e inicio de sesión con Supabase Auth (roles cliente, barbero y administrador).

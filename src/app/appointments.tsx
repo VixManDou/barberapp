@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { confirmAction, notify } from '../lib/dialog';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import Screen from '../lib/Screen';
@@ -36,12 +37,11 @@ export default function Appointments() {
 
   const setStatus = async (id: number, status: 'confirmed' | 'cancelled') => {
     const { error } = await supabase.from('appointments').update({ status }).eq('id', id);
-    if (error) Alert.alert('Error', 'No se pudo actualizar la cita: ' + error.message);
+    if (error) notify('Error', 'No se pudo actualizar la cita: ' + error.message);
     else load();
   };
-  const askCancel = (id: number) => Alert.alert('Cancelar cita', '¿Seguro que deseas cancelarla?', [
-    { text: 'No' }, { text: 'Sí, cancelar', style: 'destructive', onPress: () => setStatus(id, 'cancelled') },
-  ]);
+  const askCancel = (id: number) =>
+    confirmAction('Cancelar cita', '¿Seguro que deseas cancelarla?', 'Sí, cancelar', () => setStatus(id, 'cancelled'));
 
   if (loading) return <View style={[s.screen, { justifyContent: 'center' }]}><ActivityIndicator color={colors.primary} /></View>;
 

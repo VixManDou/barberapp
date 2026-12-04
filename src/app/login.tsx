@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Text, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { Text, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { notify } from '../lib/dialog';
 import { supabase } from '../lib/supabase';
 import Screen from '../lib/Screen';
 import { s, colors } from '../lib/ui';
@@ -14,26 +15,26 @@ export default function Login() {
 
   const submit = async () => {
     if (!email.trim() || password.length < 6)
-      return Alert.alert('Datos incompletos', 'Ingresa tu correo y una contraseña de al menos 6 caracteres.');
+      return notify('Datos incompletos', 'Ingresa tu correo y una contraseña de al menos 6 caracteres.');
     if (mode === 'register' && (!name.trim() || !phone.trim()))
-      return Alert.alert('Datos incompletos', 'Nombre y teléfono son obligatorios.');
+      return notify('Datos incompletos', 'Nombre y teléfono son obligatorios.');
 
     setLoading(true);
     try {
       if (mode === 'login') {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-        if (error) Alert.alert('Error de autenticación',
+        if (error) notify('Error de autenticación',
           error.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos.' : error.message);
       } else {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(), password,
           options: { data: { full_name: name.trim(), phone: phone.trim() } },
         });
-        if (error) Alert.alert('No se pudo registrar', error.message);
-        else if (!data.session) Alert.alert('Revisa tu correo', 'Confirma tu cuenta con el enlace que te enviamos.');
+        if (error) notify('No se pudo registrar', error.message);
+        else if (!data.session) notify('Revisa tu correo', 'Confirma tu cuenta con el enlace que te enviamos.');
       }
     } catch {
-      Alert.alert('Sin conexión', 'No se pudo contactar al servidor. Revisa tu Internet.');
+      notify('Sin conexión', 'No se pudo contactar al servidor. Revisa tu Internet.');
     } finally {
       setLoading(false);
     }
