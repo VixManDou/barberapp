@@ -1,56 +1,52 @@
-# Welcome to your Expo app 👋
+# 💈 BarberApp
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+[![CI](https://github.com/VixManDou/barberapp/actions/workflows/ci.yml/badge.svg)](https://github.com/VixManDou/barberapp/actions/workflows/ci.yml)
+[![CD](https://github.com/VixManDou/barberapp/actions/workflows/deploy.yml/badge.svg)](https://github.com/VixManDou/barberapp/actions/workflows/deploy.yml)
 
-## Get started
+Sistema de gestión de citas para una barbería. Los clientes se registran, consultan servicios y
+reservan una cita con el barbero y horario que prefieran; el personal ve la agenda completa y
+confirma o cancela citas.
 
-1. Install dependencies
+**Aplicación publicada:** https://vixmandou.github.io/barberapp/
 
-   ```bash
-   npm install
-   ```
+## Tecnologías
 
-2. Start the app
+| Capa | Herramienta |
+| --- | --- |
+| Lenguaje | TypeScript |
+| Interfaz | React Native + Expo (Expo Router), versión web con react-native-web |
+| Backend | Supabase (PostgreSQL, Auth, Realtime, RLS) |
+| API remota | Formspree (aviso por correo de cada cita) |
+| CI | GitHub Actions — verificación de tipos con `tsc` |
+| CD | GitHub Actions → GitHub Pages |
+| Monitoreo | UptimeRobot, workflow de disponibilidad, consola (Chrome DevTools), logs de Supabase |
+| Rendimiento | Lighthouse CI y k6 |
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Ejecutar en local
 
 ```bash
-npm run reset-project
+npm install
+cp .env.example .env      # y llena tus claves de Supabase y Formspree
+npx expo start            # móvil (Expo Go) o tecla "w" para web
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Flujo de entrega
 
-### Other setup steps
+1. **CI** (`.github/workflows/ci.yml`): en cada push o pull request a `main` instala dependencias y
+   ejecuta `tsc --noEmit`.
+2. **CD** (`.github/workflows/deploy.yml`): cuando la CI termina con éxito, genera la versión web
+   (`expo export --platform web`) y la publica en GitHub Pages. La versión publicada se puede
+   consultar en [`/version.json`](https://vixmandou.github.io/barberapp/version.json).
+3. **Monitoreo** (`.github/workflows/monitor.yml`): cada 30 minutos comprueba que el sitio y la API
+   de Supabase respondan y registra el tiempo de respuesta.
+4. **Rendimiento** (`.github/workflows/perf.yml`): ejecución manual de Lighthouse y de una prueba de
+   carga con k6 (`perf/k6-load.js`).
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+### Secrets necesarios en GitHub
 
-## Learn more
+`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_KEY` (clave *publishable*) y
+`EXPO_PUBLIC_FORMSPREE_URL`.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Versiones
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Ver [CHANGELOG.md](CHANGELOG.md).
