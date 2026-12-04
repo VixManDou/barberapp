@@ -3,6 +3,14 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.1.0] - Mejoras de rendimiento
+### Mejorado
+- Caché compartida del catálogo de servicios y barberos (`src/lib/catalog.ts`): se pide una
+  vez y se reutiliza 5 minutos; la pantalla Reservar abre sin esperar a la red y funciona
+  con la última copia si no hay conexión.
+- Agenda de citas: consulta limitada a los últimos 30 días y 100 filas, recargas agrupadas
+  y cambio de estado instantáneo.
+
 ## [1.0.1] - Corrección posterior al despliegue y monitoreo
 ### Agregado
 - `src/lib/monitor.ts`: mide el tiempo de cada consulta y pantalla, registra errores
