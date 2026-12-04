@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SITE_URL: https://vixmandou.github.io/barberapp/
-      SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
-      SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY }}
+      SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://traoiqsiyloxbsvikgqy.supabase.co' }}
+      SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY || 'sb_publishable_a8_thQP_iE3visSpiO6Jfg_Tf2b4ijj' }}
     steps:
       - name: Comprobar sitio y API
         run: |
