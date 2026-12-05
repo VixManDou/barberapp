@@ -1,0 +1,22 @@
+name: Diagnóstico de la app publicada
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  diagnostico:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Configuración de Auth en Supabase
+        run: |
+          curl -s https://traoiqsiyloxbsvikgqy.supabase.co/auth/v1/settings -H "apikey: sb_publishable_a8_thQP_iE3visSpiO6Jfg_Tf2b4ijj" | head -c 1500; echo
+      - name: Abrir la app en Chrome sin interfaz
+        env:
+          SITE_URL: https://vixmandou.github.io/barberapp/
+        run: |
+          npm i --no-save --prefix /tmp/diag puppeteer-core@23 >/dev/null 2>&1
+          cp perf/diagnostico.mjs /tmp/diag/
+          CHROME=$(which google-chrome || which chromium) node /tmp/diag/diagnostico.mjs
