@@ -1,0 +1,50 @@
+name: Monitor de disponibilidad
+
+# Revisa cada 30 minutos que el sitio publicado y la API de Supabase respondan.
+# Si algo falla el job termina en rojo y GitHub envía un correo de aviso.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SITE_URL: https://vixmandou.github.io/barberapp/
+      SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://traoiqsiyloxbsvikgqy.supabase.co' }}
+      SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY || 'sb_publishable_a8_thQP_iE3visSpiO6Jfg_Tf2b4ijj' }}
+    steps:
+      - name: Comprobar sitio y API
+        run: |
+          set -u
+          fail=0
+          {
+            echo "## Monitoreo $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo ""
+            echo "| Recurso | HTTP | Tiempo total (s) | Conexión TLS (s) | Primer byte (s) | Estado |"
+            echo "| --- | --- | --- | --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          check () {
+            local name="$1"; shift
+            local out code total tls ttfb
+            out=$(curl -s -o /dev/null --max-time 20 -w '%{http_code} %{time_total} %{time_appconnect} %{time_starttransfer}' "$@" || echo "000 0 0 0")
+            read -r code total tls ttfb <<< "$out"
+            if [ "$code" -ge 200 ] && [ "$code" -lt 400 ]; then st="✅ disponible"; else st="❌ caído"; fail=1; fi
+            echo "| $name | $code | $total | $tls | $ttfb | $st |" >> "$GITHUB_STEP_SUMMARY"
+            echo "$name -> HTTP $code en ${total}s"
+          }
+
+          check "Sitio (index)" "$SITE_URL"
+          check "version.json" "${SITE_URL}version.json"
+          check "Supabase REST (services)" "$SUPABASE_URL/rest/v1/services?select=id&limit=1" \
+            -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY"
+          check "Supabase Auth (health)" "$SUPABASE_URL/auth/v1/health" -H "apikey: $SUPABASE_KEY"
+
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Versión publicada: \`$(curl -s --max-time 10 ${SITE_URL}version.json)\`" >> "$GITHUB_STEP_SUMMARY"
+          exit $fail

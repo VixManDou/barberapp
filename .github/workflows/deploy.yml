@@ -1,0 +1,79 @@
+name: CD
+
+# Despliegue continuo: se ejecuta solo cuando la CI termina con éxito en main
+# (o manualmente desde la pestaña Actions).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    # Valores públicos: viajan dentro de la app web de todos modos (la clave es la
+    # "publishable"; los datos los protege RLS en Supabase). Un secret con el mismo
+    # nombre, si existe, tiene prioridad.
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://traoiqsiyloxbsvikgqy.supabase.co' }}
+      EXPO_PUBLIC_SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY || 'sb_publishable_a8_thQP_iE3visSpiO6Jfg_Tf2b4ijj' }}
+      EXPO_PUBLIC_FORMSPREE_URL: ${{ secrets.EXPO_PUBLIC_FORMSPREE_URL || 'https://formspree.io/f/xgaojkgr' }}
+    steps:
+      - name: Descargar el código validado por la CI
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Verificar variables de configuración
+        run: |
+          for v in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_KEY EXPO_PUBLIC_FORMSPREE_URL; do
+            if [ -z "${!v}" ]; then echo "::error::Falta el secret $v"; exit 1; fi
+          done
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Generar versión web
+        run: npx expo export --platform web
+
+      - name: Preparar sitio para GitHub Pages
+        run: |
+          cp dist/index.html dist/404.html   # rutas como /barberapp/book funcionan al recargar
+          touch dist/.nojekyll
+          VERSION=$(node -p "require('./package.json').version")
+          COMMIT=$(git rev-parse --short HEAD)
+          echo "{\"version\":\"$VERSION\",\"commit\":\"$COMMIT\",\"builtAt\":\"$(date -u +%FT%TZ)\"}" > dist/version.json
+          echo "### Versión publicada: v$VERSION ($COMMIT)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir artefacto del sitio
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

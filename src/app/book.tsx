@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import { ApiError } from '../lib/apiClient';
 import { useAuth } from '../lib/AuthContext';
@@ -9,6 +9,8 @@ import Screen from '../lib/Screen';
 import { supabase } from '../lib/supabase';
 import type { Barber, Service } from '../lib/types';
 import { colors, fmtDay, fmtHour, s } from '../lib/ui';
+import { mark, now, track } from '../lib/monitor';
+import { getCatalog } from '../lib/catalog';
 
 const HOURS = [10, 11, 12, 13, 14, 15, 16, 17, 18]; // horario de atención
 
@@ -26,6 +28,7 @@ export default function Book() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ mailOk: boolean; message: string; raw?: string } | null>(null);
+  const t0 = useRef(now());
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => {
     const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i); return d;
@@ -34,16 +37,19 @@ export default function Book() {
     const d = new Date(days[dayIdx]); d.setHours(h, 0, 0, 0); return d;
   }), [days, dayIdx]);
 
-  // 1) Catálogo desde Supabase
+  // 1) Catálogo (desde la caché si se cargó hace menos de 5 min)
   useEffect(() => {
     (async () => {
-      const [sv, br] = await Promise.all([
-        supabase.from('services').select('*').order('id'),
-        supabase.from('barbers').select('*').eq('is_active', true).order('id'),
-      ]);
-      if (sv.error || br.error) setError('No se pudo cargar el catálogo. Revisa tu conexión.');
-      else { setServices(sv.data as Service[]); setBarbers(br.data as Barber[]); }
+      let ok = true;
+      try {
+        const catalog = await getCatalog();
+        setServices(catalog.services); setBarbers(catalog.barbers);
+      } catch {
+        ok = false;
+        setError('No se pudo cargar el catálogo. Revisa tu conexión.');
+      }
       setLoading(false);
+      mark('screen:book:ready', now() - t0.current, ok);
     })();
   }, []);
 
@@ -53,7 +59,7 @@ export default function Book() {
     setSlot(null); setBooked([]);
     const from = new Date(days[dayIdx]);
     const to = new Date(from); to.setDate(to.getDate() + 1);
-    supabase.rpc('get_booked_slots', { p_barber_id: barber.id, p_from: from.toISOString(), p_to: to.toISOString() })
+    track('book:booked_slots', supabase.rpc('get_booked_slots', { p_barber_id: barber.id, p_from: from.toISOString(), p_to: to.toISOString() }))
       .then(({ data, error }) => {
         if (error) setError('No se pudieron consultar los horarios ocupados.');
         else setBooked((data as { appointment_date: string }[]).map((r) => new Date(r.appointment_date).getTime()));
@@ -65,10 +71,10 @@ export default function Book() {
     if (!service || !barber || !slot || !session) return;
     setSaving(true); setError(null);
 
-    const { error: err } = await supabase.from('appointments').insert({
+    const { error: err } = await track('book:insert', supabase.from('appointments').insert({
       user_id: session.user.id, barber_id: barber.id, service_id: service.id,
       appointment_date: slot.toISOString(),
-    });
+    }));
     if (err) {
       setSaving(false);
       setError(err.code === '23505' ? 'Ese horario acaba de ser ocupado. Elige otro.' : 'No se pudo guardar la cita: ' + err.message);
@@ -76,10 +82,10 @@ export default function Book() {
     }
 
     try {
-      const n = await sendAppointmentNotification({
+      const n = await track('formspree:notify', () => sendAppointmentNotification({
         email: session.user.email ?? '', name: profile?.full_name ?? '', phone: profile?.phone ?? '',
         service: service.name, barber: barber.name, date: `${fmtDay(slot)} ${fmtHour(slot)}`,
-      });
+      }));
       setResult({ mailOk: true, message: 'Notificación enviada a la barbería.', raw: JSON.stringify(n.raw, null, 2) });
     } catch (e) {
       setResult({ mailOk: false, message: e instanceof ApiError ? e.message : 'Error inesperado al notificar.' });

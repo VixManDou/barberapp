@@ -2,7 +2,7 @@
   "expo": {
     "name": "BarberApp",
     "slug": "BarberApp",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "barberapp",
@@ -23,7 +23,14 @@
     },
     "web": {
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "bundler": "metro",
+      "favicon": "./assets/images/favicon.png",
+      "name": "BarberApp",
+      "shortName": "BarberApp",
+      "lang": "es",
+      "description": "Reserva tu cita en la barbería",
+      "themeColor": "#101114",
+      "backgroundColor": "#101114"
     },
     "plugins": [
       "expo-router",
@@ -42,7 +49,8 @@
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true
+      "reactCompiler": true,
+      "baseUrl": "/barberapp"
     },
     "extra": {
       "router": {},

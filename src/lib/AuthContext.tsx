@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import type { Profile } from './types';
+import { track } from './monitor';
 
 type Ctx = { session: Session | null; profile: Profile | null; loading: boolean; signOut: () => Promise<void> };
 const AuthCtx = createContext<Ctx>({ session: null, profile: null, loading: true, signOut: async () => {} });
@@ -13,7 +14,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
+    track('auth:session', supabase.auth.getSession()).then(({ data }) => {
       setSession(data.session);
       if (!data.session) setLoading(false);
     });
@@ -23,7 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!session) { setProfile(null); return; }
-    supabase.from('profiles').select('*').eq('id', session.user.id).single()
+    track('auth:profile', supabase.from('profiles').select('*').eq('id', session.user.id).single())
       .then(({ data }) => { setProfile(data as Profile | null); setLoading(false); });
   }, [session]);
 
